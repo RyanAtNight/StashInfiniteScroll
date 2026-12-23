@@ -105,6 +105,7 @@
     hidePageJumper: false,
     disableWindowing: false,
     disablePinnedHeader: false,
+    leftAlignGrids: false,
     // percent of a screen: Stash's own number box drops decimals, so "1.5
     // screens" couldn't be typed
     prefetchPercent: 150,
@@ -2477,22 +2478,25 @@
       });
     }, [enabled]);
 
-    // --- one-row lists stay centred ----------------------------------------
-    // The stylesheet left-aligns grids so a part-filled last row keeps its
-    // columns. A list that fits on one row has no columns to keep, so it
-    // stays centred like Stash's own (a filter with a few results).
+    // --- left-aligned grids (a setting) ------------------------------------
+    // With the setting on, the stylesheet left-aligns grids so a part-filled
+    // last row keeps its columns. A list that fits on one row has no columns
+    // to keep, so it stays centred like Stash's own (a filter with a few
+    // results).
+
+    const leftAlign = enabled && settings.leftAlignGrids;
 
     React.useLayoutEffect(() => {
-      if (enabled) markOneRow(containerRef.current);
+      if (leftAlign) markOneRow(containerRef.current);
     });
 
     React.useEffect(() => {
       const c = containerRef.current;
-      if (!enabled || !c) return undefined;
+      if (!leftAlign || !c) return undefined;
       const ro = new ResizeObserver(() => markOneRow(c));
       ro.observe(c);
       return () => ro.disconnect();
-    }, [enabled]);
+    }, [leftAlign]);
 
     // --- videos -------------------------------------------------------------
 
@@ -2525,7 +2529,7 @@
 
     return h(
       "div",
-      { className: "isc-list isc-enabled", ref: containerRef, "data-isc-mode": mode },
+      { className: leftAlign ? "isc-list isc-enabled isc-left" : "isc-list isc-enabled", ref: containerRef, "data-isc-mode": mode },
       h(TopLoader, {
         st,
         run,

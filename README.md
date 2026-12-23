@@ -54,7 +54,7 @@ To update, replace the folder with the new one and repeat steps 3 and 4. To unin
   - Reloading or opening a copied link starts at that page, with a **Load earlier results** button at the top. Scrolling up also loads the earlier pages, without the view jumping.
   - A link from before the plugin (or with another page size) is converted to batches of 14 at the same position. A link past the end of the list opens at the last results.
 - **The list header stays pinned.** The toolbar, filter tags, page buttons and result count stay at the top while the list scrolls under them. On performer, studio, tag and group pages they sit below the page's name bar. Nothing moves or changes size; they just stop scrolling. Behind them the background is see-through, and clicks on empty parts reach the cards underneath. The selection indicator ("✕ 3 ☑") is a solid blue pill so it stays readable.
-- **Cards stay in their columns.** Stash centres the last, part-filled row of a grid, so its cards slid sideways each time a batch arrived. The plugin left-aligns the grid instead, so cards line up with the columns above and never move once placed. Full rows sit slightly further left than in Stash: the few pixels Stash leaves spare in each row are now all on the right. A list that fits on one row (a filter with only a few results) stays centred, as in Stash.
+- **Cards can stay in their columns (optional).** Grids are centred, as in Stash, so the last, part-filled row sits in the middle and its cards slide sideways each time a batch fills it in. Turn on **Keep cards in their columns** to left-align grids instead: cards then line up with the columns above and never move once placed. Full rows sit slightly further left than in Stash (the few pixels Stash leaves spare in each row are all on the right), and a list that fits on one row (a filter with only a few results) stays centred.
 - **The page buttons show the page in view.** Pages are batches of 14. Clicking a page that's already loaded scrolls to it; any other page loads fresh from there. The bottom pagination is hidden.
 - **The count shows the total** (for example "18,397"), not a page range.
 - **A back-to-top button** appears at the bottom right once you've scrolled past the first screen. It keeps everything loaded.
@@ -96,6 +96,7 @@ Under **Settings → Plugins → Infinite Scroll**:
 | Disable on detail pages | off | Use normal pages for lists inside performer, studio, tag, group and gallery pages. |
 | Hide the page jumper | off | Hide the page buttons above the list. |
 | Don't pin the list header | off | Let the toolbar, filter tags, page buttons and count scroll away. |
+| Keep cards in their columns | off | Left-align grids so the last row lines up with the columns above and its cards don't slide sideways as more load. A list that fits on one row stays centred. |
 | Keep every card mounted | off | Turn off the Grid placeholders. |
 | Load-ahead distance (% of a screen) | 150 | The least that's kept loaded below the view, in percent of the screen's height (150 is one and a half screens, 800 the most); fast scrolling loads further. Until 1.1.4 this was set in screens; a value saved then still counts until you set this one. |
 | Tagger confirmation threshold | 40 | When "Scrape All" asks first. |

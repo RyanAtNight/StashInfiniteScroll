@@ -528,40 +528,61 @@ for (const path of ["/performers?sortby=name&sortdir=asc", "/scenes?sortby=title
   check(res, !sizes || (Math.abs(sizes.box[0] - sizes.card[0]) <= 1 && Math.abs(sizes.box[1] - sizes.card[1]) <= sizes.card[1] * 0.2), `placeholder ${sizes && sizes.box} but card ${sizes && sizes.card}`);
 });
 
-// 8c2. A long grid is left-aligned, so a part-filled last row keeps the
-// columns above it; a list that fits on one row (a filter with a few
-// results) stays centred like Stash's own.
-await test("grids keep their columns, a one-row list stays centred", async (res) => {
-  const cards = () => page.evaluate(() => {
-    const row = document.querySelector(".isc-list .row.justify-content-center");
-    const r = row && row.getBoundingClientRect();
-    const cs = [...document.querySelectorAll(".isc-list [data-isc-item]")].map((c) => c.getBoundingClientRect());
-    return { row: r && [r.left, r.right], cards: cs.map((c) => [Math.round(c.left), Math.round(c.right), Math.round(c.top)]) };
-  });
-  // the first of these whose last row is part-filled at this width
-  let long, firstRow, lastRow, tops;
+// 8c2. Grids are centred by default, as in Stash. With "Keep cards in their
+// columns" on, a long grid is left-aligned, so a part-filled last row keeps
+// the columns above it; a list that fits on one row (a filter with a few
+// results) stays centred either way.
+const gridCards = () => page.evaluate(() => {
+  const row = document.querySelector(".isc-list .row.justify-content-center");
+  const r = row && row.getBoundingClientRect();
+  const cs = [...document.querySelectorAll(".isc-list [data-isc-item]")].map((c) => c.getBoundingClientRect());
+  return { row: r && [r.left, r.right], cards: cs.map((c) => [Math.round(c.left), Math.round(c.right), Math.round(c.top)]) };
+});
+// the first of these lists whose last row is part-filled at this width
+async function longGrid() {
+  let g;
   for (const path of ["/scenes?sortby=title&sortdir=asc", "/groups?sortby=name&sortdir=asc", "/tags?sortby=name&sortdir=asc"]) {
     await open(path);
     await wheelToEnd();
-    long = await cards();
-    tops = [...new Set(long.cards.map((c) => c[2]))].sort((a, b) => a - b);
-    firstRow = long.cards.filter((c) => c[2] === tops[0]).map((c) => c[0]);
-    lastRow = long.cards.filter((c) => c[2] === tops[tops.length - 1]).map((c) => c[0]);
-    if (tops.length > 1 && lastRow.length < firstRow.length) break;
+    const all = await gridCards();
+    const tops = [...new Set(all.cards.map((c) => c[2]))].sort((a, b) => a - b);
+    const first = all.cards.filter((c) => c[2] === tops[0]);
+    const last = all.cards.filter((c) => c[2] === tops[tops.length - 1]);
+    g = { path, row: all.row, rows: tops.length, first, last };
+    if (tops.length > 1 && last.length < first.length) break;
   }
-  check(res, tops.length > 1 && lastRow.length < firstRow.length, `want a part-filled last row: ${firstRow.length} / ${lastRow.length} cards`);
-  check(res, lastRow.every((x) => firstRow.some((y) => Math.abs(x - y) <= 1)), `last row ${lastRow} off the columns ${firstRow}`);
-
-  // the phrase "Performer 4" matches Performer 4 and Performer 40
+  return g;
+}
+// "Performer 4" as a phrase matches Performer 4 and Performer 40
+async function shortGrid() {
   await open(`/performers?sortby=name&sortdir=asc&q=${encodeURIComponent('"Performer 4"')}`);
   await sleep(500);
-  const short = await cards();
-  const shortTops = new Set(short.cards.map((c) => c[2]));
-  const gapL = short.cards.length && short.cards[0][0] - short.row[0];
-  const gapR = short.cards.length && short.row[1] - short.cards[short.cards.length - 1][1];
-  res.data = { long: { rows: tops.length, firstRow: firstRow.length, lastRow: lastRow.length }, short: { cards: short.cards.length, gapL, gapR } };
-  check(res, short.cards.length >= 1 && short.cards.length < firstRow.length && shortTops.size === 1, `want one short row, got ${short.cards.length} cards on ${shortTops.size} rows`);
-  check(res, Math.abs(gapL - gapR) <= 2, `one-row list not centred: ${Math.round(gapL)}px left, ${Math.round(gapR)}px right`);
+  const g = await gridCards();
+  return { row: g.row, rows: new Set(g.cards.map((c) => c[2])).size, cards: g.cards };
+}
+const gaps = (row, cards) => cards.length ? [Math.round(cards[0][0] - row[0]), Math.round(row[1] - cards[cards.length - 1][1])] : [0, 0];
+const centred = ([l, r]) => Math.abs(l - r) <= 2;
+
+for (const leftAlign of [false, true]) await test(`grids ${leftAlign ? "keep their columns with the setting on" : "are centred by default"}, a one-row list stays centred`, async (res) => {
+  await gql(`mutation($i: Map!) { configurePlugin(plugin_id: "InfiniteScroll", input: $i) }`, { i: { leftAlignGrids: leftAlign } });
+  try {
+    const long = await longGrid();
+    check(res, long.rows > 1 && long.last.length < long.first.length, `want a part-filled last row: ${long.first.length} / ${long.last.length} cards`);
+    const lastGaps = gaps(long.row, long.last);
+    if (leftAlign) {
+      const cols = long.first.map((c) => c[0]);
+      check(res, long.last.every((c) => cols.some((x) => Math.abs(c[0] - x) <= 1)), `last row ${long.last.map((c) => c[0])} off the columns ${cols}`);
+    } else {
+      check(res, centred(lastGaps), `last row not centred: ${lastGaps[0]}px left, ${lastGaps[1]}px right`);
+    }
+    const short = await shortGrid();
+    const shortGaps = gaps(short.row, short.cards);
+    res.data = { path: long.path, rows: long.rows, firstRow: long.first.length, lastRow: long.last.length, lastGaps, short: short.cards.length, shortGaps };
+    check(res, short.cards.length >= 1 && short.cards.length < long.first.length && short.rows === 1, `want one short row, got ${short.cards.length} cards on ${short.rows} rows`);
+    check(res, centred(shortGaps), `one-row list not centred: ${shortGaps[0]}px left, ${shortGaps[1]}px right`);
+  } finally {
+    await gql(`mutation($i: Map!) { configurePlugin(plugin_id: "InfiniteScroll", input: $i) }`, { i: { leftAlignGrids: false } });
+  }
 });
 
 // 8d. Card pictures that are slow to arrive (a slow disk, thumbnails still to
