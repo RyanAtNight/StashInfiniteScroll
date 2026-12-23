@@ -177,9 +177,11 @@
    (.isc-cell is display: contents, so its cards are the flex items.)
    Full rows move a little left: Stash sizes cards to leave about 30px spare
    per row, which now sits on the right. Padding can't even that out:
-   Stash measures the row's content box and would shrink the cards. */
-.isc-enabled .row.justify-content-center:has(> .isc-cell, > .grid-card, > [data-isc-item]),
-.isc-enabled .wall.justify-content-center {
+   Stash measures the row's content box and would shrink the cards.
+   A list that fits on one row has no columns to keep, so the script marks
+   it and it stays centred (a filter with only a few results). */
+.isc-enabled:not([data-isc-one-row]) .row.justify-content-center:has(> .isc-cell, > .grid-card, > [data-isc-item]),
+.isc-enabled:not([data-isc-one-row]) .wall.justify-content-center {
   justify-content: flex-start !important;
 }
 

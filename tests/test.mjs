@@ -528,6 +528,42 @@ for (const path of ["/performers?sortby=name&sortdir=asc", "/scenes?sortby=title
   check(res, !sizes || (Math.abs(sizes.box[0] - sizes.card[0]) <= 1 && Math.abs(sizes.box[1] - sizes.card[1]) <= sizes.card[1] * 0.2), `placeholder ${sizes && sizes.box} but card ${sizes && sizes.card}`);
 });
 
+// 8c2. A long grid is left-aligned, so a part-filled last row keeps the
+// columns above it; a list that fits on one row (a filter with a few
+// results) stays centred like Stash's own.
+await test("grids keep their columns, a one-row list stays centred", async (res) => {
+  const cards = () => page.evaluate(() => {
+    const row = document.querySelector(".isc-list .row.justify-content-center");
+    const r = row && row.getBoundingClientRect();
+    const cs = [...document.querySelectorAll(".isc-list [data-isc-item]")].map((c) => c.getBoundingClientRect());
+    return { row: r && [r.left, r.right], cards: cs.map((c) => [Math.round(c.left), Math.round(c.right), Math.round(c.top)]) };
+  });
+  // the first of these whose last row is part-filled at this width
+  let long, firstRow, lastRow, tops;
+  for (const path of ["/scenes?sortby=title&sortdir=asc", "/groups?sortby=name&sortdir=asc", "/tags?sortby=name&sortdir=asc"]) {
+    await open(path);
+    await wheelToEnd();
+    long = await cards();
+    tops = [...new Set(long.cards.map((c) => c[2]))].sort((a, b) => a - b);
+    firstRow = long.cards.filter((c) => c[2] === tops[0]).map((c) => c[0]);
+    lastRow = long.cards.filter((c) => c[2] === tops[tops.length - 1]).map((c) => c[0]);
+    if (tops.length > 1 && lastRow.length < firstRow.length) break;
+  }
+  check(res, tops.length > 1 && lastRow.length < firstRow.length, `want a part-filled last row: ${firstRow.length} / ${lastRow.length} cards`);
+  check(res, lastRow.every((x) => firstRow.some((y) => Math.abs(x - y) <= 1)), `last row ${lastRow} off the columns ${firstRow}`);
+
+  // the phrase "Performer 4" matches Performer 4 and Performer 40
+  await open(`/performers?sortby=name&sortdir=asc&q=${encodeURIComponent('"Performer 4"')}`);
+  await sleep(500);
+  const short = await cards();
+  const shortTops = new Set(short.cards.map((c) => c[2]));
+  const gapL = short.cards.length && short.cards[0][0] - short.row[0];
+  const gapR = short.cards.length && short.row[1] - short.cards[short.cards.length - 1][1];
+  res.data = { long: { rows: tops.length, firstRow: firstRow.length, lastRow: lastRow.length }, short: { cards: short.cards.length, gapL, gapR } };
+  check(res, short.cards.length >= 1 && short.cards.length < firstRow.length && shortTops.size === 1, `want one short row, got ${short.cards.length} cards on ${shortTops.size} rows`);
+  check(res, Math.abs(gapL - gapR) <= 2, `one-row list not centred: ${Math.round(gapL)}px left, ${Math.round(gapR)}px right`);
+});
+
 // 8d. Card pictures that are slow to arrive (a slow disk, thumbnails still to
 // be made) must not use up the browser's connections: they load a few at a
 // time, and loading more items goes on meanwhile.
